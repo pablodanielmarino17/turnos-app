@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turnos</title>
+<style>
+:root{--pri:#1f2a44;--acc:#c9a227;--bg:#f7f6f2;--txt:#222;--muted:#6b6f7b;--bad:#b71c1c}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{background:var(--pri);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px}
+header img{height:40px;width:40px;object-fit:cover;border-radius:8px;background:#fff}
+header .nom{font-weight:600}
+nav{display:flex;overflow-x:auto;background:#fff;border-bottom:1px solid #ddd}
+nav button{flex:1;min-width:100px;padding:12px 6px;border:0;background:none;font-size:14px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
+nav button.on{color:var(--pri);border-bottom-color:var(--acc);font-weight:600}
+main{padding:16px;max-width:720px;width:100%;box-sizing:border-box;margin:auto}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);max-width:100%;min-width:0}
+.ntf{border-left:4px solid var(--acc);background:#fffbea}
+h2{margin:0 0 10px;font-size:18px;color:var(--pri)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;background:#fff}
+.btn{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:11px 16px;font-size:15px;cursor:pointer;margin-top:12px;max-width:100%;text-decoration:none;display:inline-block}
+.btn.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+.btn.acc{background:var(--acc);color:#1a1a1a}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 120px;min-width:0;max-width:100%}
+.row>div{display:flex;flex-direction:column;min-width:0}
+.row>div>label{min-height:2.6em;display:flex;align-items:flex-end;line-height:1.3}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pal>div{border:2px solid #ddd;border-radius:10px;padding:10px;cursor:pointer;font-size:14px}
+.pal>div.sel{border-color:var(--pri)}
+.sw{display:flex;gap:4px;margin-bottom:6px}
+.sw span{width:22px;height:22px;border-radius:50%}
+.semana{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.semana label{margin:0;display:flex;align-items:center;gap:6px;color:var(--txt);font-size:15px}
+.semana input[type=checkbox]{width:auto}
+.semana input[type=time]{padding:8px 6px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}
+.slots button{padding:9px;border:1px solid var(--pri);background:#fff;border-radius:8px;cursor:pointer}
+.slots button.sel{background:var(--pri);color:#fff}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:10px}
+.wd{font-size:11px;color:var(--muted);text-align:center}
+.dy{border:1px solid #ddd;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;min-height:44px;min-width:0;padding:4px 0}
+.dy small{display:block;font-size:10px;color:var(--muted)}
+.dy.sel{background:var(--acc);border-color:var(--acc)}
+.dy:disabled{opacity:.35;cursor:default}
+.nav-mes{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nav-mes button{margin:0;padding:2px 10px;font-size:16px;width:auto}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eee}
+.msg{font-size:14px;color:var(--muted);margin:4px 0}
+.err{font-size:14px;color:var(--bad);margin:6px 0}
+pre{white-space:pre-wrap;word-break:break-word;font-size:13px;background:#f4f4f4;padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<header id="hdr"></header>
+<nav id="nav"></nav>
+<main id="main"><div class="card">Cargando...</div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const q = new URLSearchParams(location.search);
+const SLUG = q.get("c"), TOKEN = q.get("t");
+
+const PALETAS={
+ formal:{nombre:"Formal y elegante",pri:"#1f2a44",acc:"#c9a227",bg:"#f7f6f2",c:["#1f2a44","#c9a227","#f7f6f2"]},
+ joven:{nombre:"Joven y atractiva",pri:"#5b2a86",acc:"#ff6f91",bg:"#fff6fa",c:["#5b2a86","#ff6f91","#fff6fa"]},
+ relajante:{nombre:"Relajante",pri:"#2f5d50",acc:"#9cc5a1",bg:"#f2f7f3",c:["#2f5d50","#9cc5a1","#f2f7f3"]},
+ calida:{nombre:"Cálida y cercana",pri:"#7a3e1d",acc:"#e0a458",bg:"#faf3ea",c:["#7a3e1d","#e0a458","#faf3ea"]}
+};
+const DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const ORDEN=[1,2,3,4,5,6,0];
+const LETRAS=["L","M","X","J","V","S","D"];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const toMin=h=>{const [a,b]=h.slice(0,5).split(":").map(Number);return a*60+b};
+const fromMin=m=>pad(Math.floor(m/60))+":"+pad(m%60);
+const hoy=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const fD=f=>{const d=new Date(f+"T12:00");return DIAS[d.getDay()]+" "+d.getDate()+"/"+(d.getMonth()+1)};
+const fH=s=>new Date(s).toLocaleString("es-AR",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const waNum=c=>{let n=String(c).replace(/\D/g,"");if(n.startsWith("0"))n=n.slice(1);if(!n.startsWith("54"))n="549"+n;return n};
+function tema(k){const p=PALETAS[k]||PALETAS.formal,r=document.documentElement.style;r.setProperty("--pri",p.pri);r.setProperty("--acc",p.acc);r.setProperty("--bg",p.bg);document.body.style.background=p.bg}
+function cabecera(c){$("hdr").innerHTML=`<img src="${c&&c.logo?c.logo:""}" style="${c&&c.logo?"":"display:none"}" alt=""><div><div class="nom">${esc(c?c.nombre:"Turnos")}</div><div style="font-size:12px;opacity:.85">${esc(c?c.profesional:"")}</div></div>`}
+
+/* =========================================================
+   PÁGINA PÚBLICA: reserva y gestión de turnos (?c=slug)
+   ========================================================= */
+let C=null, OCUP=new Set(), mes, REPROG=null;
+let PR={nombre:"",apellido:"",celular:"",mail:"",tipo:"",consent:false,dia:null,hora:null};
+
+async function vistaPublica(){
+ const {data,error}=await sb.rpc("public_config",{p_slug:SLUG});
+ if(error||!data){$("main").innerHTML='<div class="card">No encontramos esa página de reserva.</div>';return}
+ C=data;tema(C.paleta);cabecera(C);$("nav").innerHTML="";
+ PR.tipo=C.tipos[0];
+ const hm=new Date();mes=new Date(hm.getFullYear(),hm.getMonth(),1);
+ if(TOKEN) await mostrarTurno(); else {await cargarOcupados();renderReserva()}
+}
+async function cargarOcupados(){
+ const d1=iso(new Date(mes.getFullYear(),mes.getMonth(),1)),d2=iso(new Date(mes.getFullYear(),mes.getMonth()+1,0));
+ const {data}=await sb.rpc("horarios_ocupados",{p_slug:SLUG,p_desde:d1,p_hasta:d2});
+ OCUP=new Set((data||[]).map(r=>r.fecha+" "+r.hora.slice(0,5)));
+}
+function libres(f){
+ const dur=+C.duracion,step=dur+(+C.pausa||0),out=[];
+ const minimo=new Date(Date.now()+(+C.anticipo_horas||0)*3600e3);
+ const bloques=(C.excepciones&&C.excepciones[f]!==undefined)?C.excepciones[f]:((C.dias||{})[new Date(f+"T12:00").getDay()]||[]);
+ for(const [a,b] of bloques){
+  for(let t=toMin(a);t+dur<=toMin(b);t+=step){
+   const h=fromMin(t);
+   if(!OCUP.has(f+" "+h)&&new Date(f+"T"+h)>minimo)out.push(h);
+  }
+ }
+ return out;
+}
+function calendario(){
+ const m=mes,hh=hoy();
+ const offset=(new Date(m.getFullYear(),m.getMonth(),1).getDay()+6)%7;
+ const dias=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ const hoyM=new Date(hh.getFullYear(),hh.getMonth(),1);
+ const ultimoM=new Date(hh.getFullYear(),hh.getMonth()+ +C.meses_adelante,1);
+ let h=`<div class="nav-mes">
+  <button class="btn sec" ${m<=hoyM?"disabled":""} onclick="mesVer(-1)">‹</button>
+  <b style="text-transform:capitalize;flex:1;text-align:center">${m.toLocaleString("es-AR",{month:"long",year:"numeric"})}</b>
+  <button class="btn sec" ${m>=new Date(ultimoM.getFullYear(),ultimoM.getMonth()-1,1)?"disabled":""} onclick="mesVer(1)">›</button></div>
+ <div class="cal">${LETRAS.map(x=>`<div class="wd">${x}</div>`).join("")}`;
+ for(let i=0;i<offset;i++)h+=`<div></div>`;
+ for(let d=1;d<=dias;d++){
+  const dt=new Date(m.getFullYear(),m.getMonth(),d),f=iso(dt);
+  const n=dt>=hh?libres(f).length:0;
+  h+=`<button class="dy ${PR.dia===f?"sel":""}" ${n?"":"disabled"} onclick="elegirDia('${f}')">${d}<small>${n||""}</small></button>`;
+ }
+ return h+`</div>`;
+}
+async function mesVer(delta){mes=new Date(mes.getFullYear(),mes.getMonth()+delta,1);PR.dia=null;PR.hora=null;await cargarOcupados();renderReserva()}
+function elegirDia(f){PR.dia=f;PR.hora=null;renderReserva()}
+function elegirHora(h){PR.hora=h;renderReserva()}
+
+function renderReserva(){
+ let h="";
+ if(REPROG){
+  h+=`<div class="card"><h2>Elegí el nuevo día y horario</h2><p class="msg">${esc(C.nombre)}</p></div>`;
+ }else{
+  h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p></div>`;
+  h+=`<div class="card"><h2>1. Tus datos</h2>
+   <div class="row"><div><label>Nombre</label><input value="${esc(PR.nombre)}" oninput="PR.nombre=this.value"></div><div><label>Apellido</label><input value="${esc(PR.apellido)}" oninput="PR.apellido=this.value"></div></div>
+   <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
+   <label>Tipo de turno</label><select onchange="PR.tipo=this.value">${C.tipos.map(t=>`<option ${t===PR.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select>
+   <label><input type="checkbox" ${PR.consent?"checked":""} onchange="PR.consent=this.checked" style="width:auto"> Acepto que ${esc(C.nombre)} guarde mis datos para gestionar mi turno.</label>
+   </div>`;
+ }
+ h+=`<div class="card"><h2>${REPROG?"Día y horario":"2. Elegí día y horario"}</h2>${calendario()}`;
+ if(PR.dia){h+=`<h2 style="margin-top:16px;font-size:16px">${fD(PR.dia)}: elegí el horario</h2><div class="slots">${libres(PR.dia).map(x=>`<button class="${PR.hora===x?"sel":""}" onclick="elegirHora('${x}')">${x}</button>`).join("")}</div>`}
+ h+=`</div><p id="err" class="err"></p>
+ <button class="btn acc" style="width:100%" onclick="confirmar()">${REPROG?"Confirmar nuevo horario":"Confirmar turno"}</button>`;
+ if(REPROG)h+=` <button class="btn sec" style="width:100%" onclick="volverSinCambios()">Volver sin cambios</button>`;
+ $("main").innerHTML=h;
+}
+
+async function confirmar(){
+ const e=$("err");
+ if(REPROG){
+  if(!PR.dia||!PR.hora)return e.textContent="Elegí día y horario.";
+  const {error}=await sb.rpc("reprogramar_turno",{p_token:REPROG,p_fecha:PR.dia,p_hora:PR.hora});
+  if(error)return e.textContent=error.message;
+  location.search=`?c=${SLUG}&t=${REPROG}`;return;
+ }
+ if(!PR.nombre.trim()||!PR.apellido.trim())return e.textContent="Completá nombre y apellido.";
+ if(PR.celular.replace(/\D/g,"").length<8)return e.textContent="Poné un celular válido, así te podemos escribir.";
+ if(!PR.consent)return e.textContent="Falta aceptar el uso de datos.";
+ if(!PR.dia||!PR.hora)return e.textContent="Elegí día y horario.";
+ const {data,error}=await sb.rpc("reservar",{p_slug:SLUG,p_nombre:PR.nombre,p_apellido:PR.apellido,p_celular:PR.celular,p_mail:PR.mail||null,p_tipo:PR.tipo,p_fecha:PR.dia,p_hora:PR.hora});
+ if(error)return e.textContent=error.message;
+ location.search=`?c=${SLUG}&t=${data}`;
+}
+
+async function mostrarTurno(){
+ const {data:t,error}=await sb.rpc("turno_por_token",{p_token:TOKEN});
+ let h="";
+ if(error||!t){
+  h=`<div class="card"><h2>No encontramos ese turno</h2><p class="msg">Revisá el link que te compartieron.</p></div>`;
+ }else if(t.estado!=="activo"){
+  h=`<div class="card"><h2>Turno cancelado</h2><p class="msg">Si querés, podés reservar otro desde la página principal.</p></div>`;
+ }else{
+  h=`<div class="card ntf"><h2>Tu turno</h2><p style="margin:6px 0"><b>${fD(t.fecha)} a las ${t.hora.slice(0,5)}</b> · ${esc(t.tipo)}</p>
+  <p class="msg">${t.puede?"Podés cambiarlo o cancelarlo hasta "+fH(t.limite)+".":"Ya no se puede cambiar online. Comunicate con nosotros."}</p>
+  ${t.puede?`<button class="btn sec" onclick="empezarReprog()">Reprogramar</button> <button class="btn sec" onclick="cancelarTurno()">Cancelar turno</button>`:""}
+  <p id="err" class="err"></p></div>`;
+ }
+ $("main").innerHTML=h;
+ if(!error&&t&&t.estado==="activo"&&REPROG){/* sigue abajo */}
+}
+async function empezarReprog(){
+ REPROG=TOKEN;PR.dia=null;PR.hora=null;
+ const hm=new Date();mes=new Date(hm.getFullYear(),hm.getMonth(),1);
+ await cargarOcupados();renderReserva();
+}
+function volverSinCambios(){REPROG=null;location.search=`?c=${SLUG}&t=${TOKEN}`}
+async function cancelarTurno(){
+ const {error}=await sb.rpc("cancelar_turno",{p_token:TOKEN});
+ if(error)return $("err").textContent=error.message;
+ location.search=`?c=${SLUG}&t=${TOKEN}`;
+}
+
+/* =========================================================
+   PANEL DEL DUEÑO (sin ?c=)
+   ========================================================= */
+let CONS=null, SESION=null, TAB="cfg", LOGO=null;
+
+async function vistaAdmin(){
+ const {data:{session}}=await sb.auth.getSession();
+ SESION=session;
+ if(!session)return loginForm();
+ const {data:cons}=await sb.from("consultorios").select("*").eq("owner_id",session.user.id).maybeSingle();
+ CONS=cons;
+ cabecera(cons||null);
+ if(cons)tema(cons.paleta);
+ renderAdmin();
+}
+function loginForm(){
+ cabecera(null);$("nav").innerHTML="";
+ $("main").innerHTML=`<div class="card"><h2>Ingresar</h2>
+ <p class="msg">Te mandamos un link a tu mail. No hace falta contraseña.</p>
+ <label>Mail</label><input id="mail" type="email">
+ <button class="btn" onclick="enviarLink()">Enviarme el link</button>
+ <p id="err" class="err"></p></div>`;
+}
+async function enviarLink(){
+ const m=$("mail").value.trim();
+ const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.href.split("?")[0]}});
+ $("err").textContent=error?error.message:"Listo. Revisá tu mail y tocá el link.";
+}
+function renderAdmin(){
+ const tabs=CONS?[["cfg","1 Configuración"],["hor","2 Horarios"],["age","3 Agenda"]]:[["cfg","1 Configuración"]];
+ $("nav").innerHTML=tabs.map(([k,l])=>`<button class="${TAB===k?"on":""}" onclick="irTab('${k}')">${l}</button>`).join("")+`<button onclick="salir()">Salir</button>`;
+ if(!CONS)TAB="cfg";
+ ({cfg:vCfg,hor:vHor,age:vAge})[TAB]();
+}
+function irTab(k){TAB=k;renderAdmin()}
+async function salir(){await sb.auth.signOut();location.reload()}
+
+function vCfg(){
+ const c=CONS||{};
+ $("main").innerHTML=`<div class="card"><h2>${CONS?"Configuración":"Primera configuración"}</h2>
+ <p class="msg">${CONS?"":"Se completa una sola vez."}</p>
+ <label>Nombre del negocio</label><input id="f_nombre" value="${esc(c.nombre||"")}">
+ <label>Persona a cargo</label><input id="f_prof" value="${esc(c.profesional||"")}">
+ <div class="row"><div><label>Mail de contacto</label><input id="f_mail" value="${esc(c.mail||"")}"></div><div><label>Celular</label><input id="f_cel" value="${esc(c.celular||"")}"></div></div>
+ <label>Dirección del link de reserva (sin espacios: letras, números y guiones)</label><input id="f_slug" value="${esc(c.slug||"")}" ${CONS?"disabled":""}>
+ <label>Logo (máximo 300 KB)</label><input type="file" accept="image/*" onchange="cargarLogo(this)">
+ <label>Paleta de colores</label>
+ <div class="pal">${Object.entries(PALETAS).map(([k,p])=>`<div class="${(c.paleta||"formal")===k?"sel":""}" onclick="elegirPaleta('${k}')"><div class="sw">${p.c.map(x=>`<span style="background:${x}"></span>`).join("")}</div>${p.nombre}</div>`).join("")}</div>
+ <h2 style="margin-top:18px">Turnos</h2>
+ <div class="row">
+  <div><label>Duración de cada turno</label><select id="f_dur">${[15,20,30,45,60].map(n=>`<option ${n==(c.duracion||30)?"selected":""}>${n}</option>`).join("")}</select></div>
+  <div><label>Pausa entre turnos</label><select id="f_pausa">${[0,5,10,15].map(n=>`<option value="${n}" ${n==(c.pausa??10)?"selected":""}>${n} min</option>`).join("")}</select></div>
+ </div>
+ <div class="row">
+  <div><label>Anticipación mínima (horas)</label><input id="f_ant" type="number" value="${c.anticipo_horas??2}"></div>
+  <div><label>Reservar hasta (meses adelante)</label><select id="f_meses">${[1,2,3,6].map(n=>`<option value="${n}" ${n==(c.meses_adelante||3)?"selected":""}>${n}</option>`).join("")}</select></div>
+ </div>
+ <h2 style="margin-top:18px">Cancelar y reprogramar</h2>
+ <div class="row">
+  <div><label>Hasta X horas antes del turno</label><input id="f_plazo" type="number" value="${c.plazo_horas??24}"></div>
+  <div><label>...o hasta las (día anterior)</label><input id="f_limite" type="time" value="${(c.hora_limite||"18:00").slice(0,5)}"></div>
+ </div>
+ <p class="msg">Vale el límite que venza primero.</p>
+ <button class="btn" onclick="guardarCfg()">Guardar</button>
+ <p id="err" class="err"></p>
+ ${CONS?`<p class="msg">Link para compartir: <b>${location.href.split("?")[0]}?c=${esc(CONS.slug)}</b></p>`:""}
+ </div>`;
+ window._paleta=c.paleta||"formal";
+}
+function elegirPaleta(k){window._paleta=k;tema(k);vCfg()}
+function cargarLogo(input){
+ const f=input.files[0];if(!f)return;
+ if(f.size>300*1024){$("err").textContent="El logo es muy grande (máximo 300 KB).";return}
+ const r=new FileReader();r.onload=()=>{LOGO=r.result;$("err").textContent="Logo cargado. Tocá Guardar."};r.readAsDataURL(f);
+}
+async function guardarCfg(){
+ const e=$("err");
+ const nombre=$("f_nombre").value.trim();
+ const slug=(CONS?CONS.slug:$("f_slug").value.trim().toLowerCase());
+ if(!nombre)return e.textContent="Falta el nombre del negocio.";
+ if(!/^[a-z0-9-]{3,40}$/.test(slug))return e.textContent="La dirección del link: entre 3 y 40 letras, números o guiones.";
+ const datos={nombre,profesional:$("f_prof").value.trim(),mail:$("f_mail").value.trim(),celular:$("f_cel").value.trim(),
+  paleta:window._paleta||"formal",duracion:+$("f_dur").value,pausa:+$("f_pausa").value,anticipo_horas:+$("f_ant").value,
+  meses_adelante:+$("f_meses").value,plazo_horas:+$("f_plazo").value,hora_limite:$("f_limite").value};
+ if(LOGO)datos.logo=LOGO;
+ let res;
+ if(CONS){res=await sb.from("consultorios").update(datos).eq("id",CONS.id)}
+ else{datos.slug=slug;datos.owner_id=SESION.user.id;datos.dias={};datos.excepciones={};res=await sb.from("consultorios").insert(datos)}
+ if(res.error)return e.textContent=res.error.message;
+ location.reload();
+}
+
+/* ---------- Horarios ---------- */
+let HOR=null;
+function vHor(){
+ HOR=JSON.parse(JSON.stringify(CONS.dias||{}));
+ let h=`<div class="card"><h2>Días y horarios</h2>
+ <p class="msg">Tildá los días en que atendés y poné desde y hasta.</p>
+ <div class="semana" style="margin-top:8px">`;
+ ORDEN.forEach(d=>{
+  const on=!!HOR[d];const b=(HOR[d]&&HOR[d][0])||["09:00","18:00"];
+  h+=`<label><input type="checkbox" ${on?"checked":""} onchange="tildar(${d},this.checked)"> ${DIAS[d]}</label>
+  <input type="time" value="${b[0].slice(0,5)}" ${on?"":"disabled"} oninput="HOR[${d}][0][0]=this.value">
+  <input type="time" value="${b[1].slice(0,5)}" ${on?"":"disabled"} oninput="HOR[${d}][0][1]=this.value">`;
+ });
+ h+=`</div>
+ <div class="row" style="margin-top:14px;align-items:flex-end">
+  <div><label>Copiar el horario de</label><select id="copyFrom">${ORDEN.map(d=>`<option value="${d}">${DIAS[d]}</option>`).join("")}</select></div>
+  <div><button class="btn sec" style="margin-top:0;width:100%" onclick="copiar()">Copiar a los días tildados</button></div>
+ </div>
+ <button class="btn" onclick="guardarHor()">Guardar horarios</button>
+ <p id="err" class="err"></p></div>`;
+ $("main").innerHTML=h;
+}
+function tildar(d,on){if(on)HOR[d]=HOR[d]||[["09:00","18:00"]];else delete HOR[d];vHor()}
+function copiar(){
+ const src=+$("copyFrom").value;const b=HOR[src];if(!b)return;
+ ORDEN.forEach(d=>{if(d!==src&&HOR[d])HOR[d]=JSON.parse(JSON.stringify(b))});
+ vHor();
+}
+async function guardarHor(){
+ const {error}=await sb.from("consultorios").update({dias:HOR}).eq("id",CONS.id);
+ $("err").textContent=error?error.message:"Horarios guardados.";
+ if(!error)CONS.dias=HOR;
+}
+
+/* ---------- Agenda ---------- */
+async function vAge(){
+ $("main").innerHTML=`<div class="card"><h2>Próximos turnos</h2><p class="msg">Cargando...</p></div>`;
+ const {data,error}=await sb.from("turnos").select("*").eq("consultorio_id",CONS.id).eq("estado","activo")
+   .gte("fecha",iso(hoy())).order("fecha").order("hora");
+ if(error)return $("main").innerHTML=`<div class="card">${esc(error.message)}</div>`;
+ let h=`<div class="card"><h2>Próximos turnos</h2>`;
+ if(!data.length)h+=`<p class="msg">No hay turnos reservados.</p>`;
+ data.forEach(t=>{
+  const hora=t.hora.slice(0,5);
+  const msg=`Hola ${t.nombre}, te escribo de ${CONS.nombre} por tu turno del ${fD(t.fecha)} a las ${hora}. ¿Todo bien para ese horario?`;
+  const ini=t.fecha.replace(/-/g,"")+"T"+hora.replace(":","")+"00";
+  const fin=t.fecha.replace(/-/g,"")+"T"+fromMin(toMin(hora)+t.duracion).replace(":","")+"00";
+  const gcal=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(t.tipo+" - "+t.nombre+" "+t.apellido)}&dates=${ini}/${fin}&ctz=America/Argentina/Buenos_Aires&details=${encodeURIComponent("Celular: "+t.celular+(t.mail?"\nMail: "+t.mail:""))}`;
+  h+=`<div class="card" style="box-shadow:none;border:1px solid #eee">
+  <div class="row" style="align-items:center"><b>${fD(t.fecha)} · ${hora}</b><span class="tag">${esc(t.tipo)}</span></div>
+  <p style="margin:6px 0"><b>${esc(t.nombre)} ${esc(t.apellido)}</b><br><span class="msg">${esc(t.celular)}${t.mail?" · "+esc(t.mail):""}</span></p>
+  <a class="btn acc" href="https://wa.me/${waNum(t.celular)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+  <a class="btn sec" href="${gcal}" target="_blank" rel="noopener">Agregar a Google Calendar</a>
+  </div>`;
+ });
+ $("main").innerHTML=h+`</div>`;
+}
+
+/* =========================================================
+   ARRANQUE
+   ========================================================= */
+(async()=>{
+ if(SLUG)return vistaPublica();
+ return vistaAdmin();
+})();
+</script>
+</body>
+</html>
