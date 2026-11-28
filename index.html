@@ -151,23 +151,32 @@ async function mesVer(delta){mes=new Date(mes.getFullYear(),mes.getMonth()+delta
 function elegirDia(f){PR.dia=f;PR.hora=null;renderReserva()}
 function elegirHora(h){PR.hora=h;renderReserva()}
 
+function textoPlazo(){
+ const partes=[];
+ if(+C.plazo_horas>0)partes.push(C.plazo_horas+" horas antes del turno");
+ if(C.hora_limite)partes.push("las "+C.hora_limite.slice(0,5)+" del día anterior");
+ if(!partes.length)return "Podés cambiar o cancelar tu turno comunicándote con nosotros.";
+ return "Podés cambiar o cancelar tu turno hasta "+partes.join(" o ")+(partes.length>1?", lo que venza primero.":".");
+}
 function renderReserva(){
  let h="";
  if(REPROG){
   h+=`<div class="card"><h2>Elegí el nuevo día y horario</h2><p class="msg">${esc(C.nombre)}</p></div>`;
  }else{
-  h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p></div>`;
-  h+=`<div class="card"><h2>1. Tus datos</h2>
+  h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p>
+  <p class="msg" style="margin-top:10px">Con este formulario elegís un día y horario. Es una preselección: la confirmación definitiva te la damos por WhatsApp.</p>
+  <p class="msg">${textoPlazo()}</p></div>`;
+  h+=`<div class="card"><h2>Tus datos</h2>
    <div class="row"><div><label>Nombre</label><input value="${esc(PR.nombre)}" oninput="PR.nombre=this.value"></div><div><label>Apellido</label><input value="${esc(PR.apellido)}" oninput="PR.apellido=this.value"></div></div>
    <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234. Sin +54 ni 9.</span></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
    <label>Tipo de turno</label><select onchange="PR.tipo=this.value">${C.tipos.map(t=>`<option ${t===PR.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select>
    <label><input type="checkbox" ${PR.consent?"checked":""} onchange="PR.consent=this.checked" style="width:auto"> Acepto que ${esc(C.nombre)} guarde mis datos para gestionar mi turno.</label>
    </div>`;
  }
- h+=`<div class="card"><h2>${REPROG?"Día y horario":"2. Elegí día y horario"}</h2>${calendario()}`;
+ h+=`<div class="card"><h2>${REPROG?"Día y horario":"Elegí día y horario"}</h2>${calendario()}`;
  if(PR.dia){h+=`<h2 style="margin-top:16px;font-size:16px">${fD(PR.dia)}: elegí el horario</h2><div class="slots">${libres(PR.dia).map(x=>`<button class="${PR.hora===x?"sel":""}" onclick="elegirHora('${x}')">${x}</button>`).join("")}</div>`}
  h+=`</div><p id="err" class="err"></p>
- <button class="btn acc" style="width:100%" onclick="confirmar()">${REPROG?"Confirmar nuevo horario":"Confirmar turno"}</button>`;
+ <button class="btn acc" style="width:100%" onclick="confirmar()">${REPROG?"Confirmar nuevo horario":"Pedir este turno"}</button>`;
  if(REPROG)h+=` <button class="btn sec" style="width:100%" onclick="volverSinCambios()">Volver sin cambios</button>`;
  $("main").innerHTML=h;
 }
@@ -199,6 +208,7 @@ async function mostrarTurno(){
  }else{
   h=`<div class="card ntf"><h2>Tu turno</h2><p style="margin:6px 0"><b>${fD(t.fecha)} a las ${t.hora.slice(0,5)}</b> · ${esc(t.tipo)}</p>
   <p class="msg">${t.puede?"Podés cambiarlo o cancelarlo hasta "+fH(t.limite)+".":"Ya no se puede cambiar online. Comunicate con nosotros."}</p>
+  <p class="msg">Este horario está preseleccionado. La confirmación definitiva te la damos por WhatsApp.</p>
   ${t.puede?`<button class="btn sec" onclick="empezarReprog()">Reprogramar</button> <button class="btn sec" onclick="cancelarTurno()">Cancelar turno</button>`:""}
   <p id="err" class="err"></p></div>`;
  }
@@ -256,7 +266,7 @@ async function entrarConClave(){
 }
 async function enviarLink(){
  const m=$("mail").value.trim();
- const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.href.split("?")[0]}});
+ const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.href.split("?")[0]+"?admin=1"}});
  $("err").textContent=error?error.message:"Listo. Revisá tu mail y tocá el link.";
 }
 function barra(){
@@ -311,7 +321,7 @@ function vCfg(){
  <p class="msg">Vale el límite que venza primero.</p>
  <button class="btn" onclick="guardarCfg()">Guardar</button>
  <p id="err" class="err"></p>
- ${CONS?`<p class="msg">Link para compartir: <b>${location.href.split("?")[0]}?c=${esc(CONS.slug)}</b></p>`:""}
+ ${CONS?`<p class="msg">Link para compartir con clientes (solo reserva): <b>${location.href.split("?")[0]}?c=${esc(CONS.slug)}</b></p><p class="msg">Link del panel (solo para vos, no lo compartas): <b>${location.href.split("?")[0]}?admin=1</b></p>`:""}
  </div>
  ${CONS?`<div class="card"><h2>Contraseña para entrar</h2>
  <p class="msg">Así no hace falta esperar el mail cada vez que quieras entrar.</p>
@@ -495,8 +505,14 @@ function mesA(delta){MES_A=new Date(MES_A.getFullYear(),MES_A.getMonth()+delta,1
    ========================================================= */
 (async()=>{
  if(SLUG)return vistaPublica();
- return vistaAdmin();
+ const {data:{session}}=await sb.auth.getSession();
+ if(q.has("admin")||session)return vistaAdmin();
+ return vistaInicio();
 })();
+function vistaInicio(){
+ $("hdr").innerHTML="";$("nav").innerHTML="";
+ $("main").innerHTML=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">Para reservar, abrí el link de reserva que te compartió el consultorio.</p></div>`;
+}
 </script>
 </body>
 </html>
