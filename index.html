@@ -242,7 +242,7 @@ function renderAdmin(){
  if(!CONS)TAB="cfg";
  ({cfg:vCfg,hor:vHor,age:vAge})[TAB]();
 }
-function irTab(k){TAB=k;renderAdmin()}
+function irTab(k){TAB=k;HOR=null;renderAdmin()}
 async function salir(){await sb.auth.signOut();location.reload()}
 
 function vCfg(){
@@ -258,12 +258,12 @@ function vCfg(){
  <div class="pal">${Object.entries(PALETAS).map(([k,p])=>`<div class="${(c.paleta||"formal")===k?"sel":""}" onclick="elegirPaleta('${k}')"><div class="sw">${p.c.map(x=>`<span style="background:${x}"></span>`).join("")}</div>${p.nombre}</div>`).join("")}</div>
  <h2 style="margin-top:18px">Turnos</h2>
  <div class="row">
-  <div><label>Duración de cada turno</label><select id="f_dur">${[15,20,30,45,60].map(n=>`<option ${n==(c.duracion||30)?"selected":""}>${n}</option>`).join("")}</select></div>
-  <div><label>Pausa entre turnos</label><select id="f_pausa">${[0,5,10,15].map(n=>`<option value="${n}" ${n==(c.pausa??10)?"selected":""}>${n} min</option>`).join("")}</select></div>
+  <div><label>Duración de cada turno (minutos)</label><input id="f_dur" type="number" min="5" max="480" step="1" inputmode="numeric" value="${c.duracion||30}"></div>
+  <div><label>Pausa entre turnos (minutos)</label><input id="f_pausa" type="number" min="0" max="240" step="1" inputmode="numeric" value="${c.pausa??10}"></div>
  </div>
  <div class="row">
   <div><label>Anticipación mínima (horas)</label><input id="f_ant" type="number" value="${c.anticipo_horas??2}"></div>
-  <div><label>Reservar hasta (meses adelante)</label><select id="f_meses">${[1,2,3,6].map(n=>`<option value="${n}" ${n==(c.meses_adelante||3)?"selected":""}>${n}</option>`).join("")}</select></div>
+  <div><label>Reservar hasta (meses adelante)</label><input id="f_meses" type="number" min="1" max="24" step="1" inputmode="numeric" value="${c.meses_adelante||3}"></div>
  </div>
  <h2 style="margin-top:18px">Cancelar y reprogramar</h2>
  <div class="row">
@@ -296,9 +296,11 @@ async function guardarCfg(){
  const slug=(CONS?CONS.slug:$("f_slug").value.trim().toLowerCase());
  if(!nombre)return e.textContent="Falta el nombre del negocio.";
  if(!/^[a-z0-9-]{3,40}$/.test(slug))return e.textContent="La dirección del link: entre 3 y 40 letras, números o guiones.";
+ const nums={duracion:+$("f_dur").value,pausa:+$("f_pausa").value,anticipo_horas:+$("f_ant").value,meses_adelante:+$("f_meses").value,plazo_horas:+$("f_plazo").value};
+ const reglas={duracion:[5,480,"La duración tiene que estar entre 5 y 480 minutos."],pausa:[0,240,"La pausa tiene que estar entre 0 y 240 minutos."],anticipo_horas:[0,720,"La anticipación tiene que estar entre 0 y 720 horas."],meses_adelante:[1,24,"Los meses tienen que estar entre 1 y 24."],plazo_horas:[0,720,"El plazo tiene que estar entre 0 y 720 horas."]};
+ for(const k in reglas){const [a,b,m]=reglas[k];if(!Number.isInteger(nums[k])||nums[k]<a||nums[k]>b)return e.textContent=m;}
  const datos={nombre,profesional:$("f_prof").value.trim(),mail:$("f_mail").value.trim(),celular:$("f_cel").value.trim(),
-  paleta:window._paleta||"formal",duracion:+$("f_dur").value,pausa:+$("f_pausa").value,anticipo_horas:+$("f_ant").value,
-  meses_adelante:+$("f_meses").value,plazo_horas:+$("f_plazo").value,hora_limite:$("f_limite").value};
+  paleta:window._paleta||"formal",...nums,hora_limite:$("f_limite").value};
  if(LOGO!==undefined)datos.logo=LOGO;
  let res;
  if(CONS){res=await sb.from("consultorios").update(datos).eq("id",CONS.id)}
@@ -310,7 +312,7 @@ async function guardarCfg(){
 /* ---------- Horarios ---------- */
 let HOR=null;
 function vHor(){
- HOR=JSON.parse(JSON.stringify(CONS.dias||{}));
+ if(!HOR)HOR=JSON.parse(JSON.stringify(CONS.dias||{}));
  let h=`<div class="card"><h2>Días y horarios</h2>
  <p class="msg">Tildá los días en que atendés y poné desde y hasta.</p>
  <div class="semana" style="margin-top:8px">`;
