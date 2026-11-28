@@ -226,10 +226,17 @@ async function vistaAdmin(){
 function loginForm(){
  cabecera(null);$("nav").innerHTML="";
  $("main").innerHTML=`<div class="card"><h2>Ingresar</h2>
- <p class="msg">Te mandamos un link a tu mail. No hace falta contraseña.</p>
  <label>Mail</label><input id="mail" type="email">
- <button class="btn" onclick="enviarLink()">Enviarme el link</button>
+ <label>Contraseña</label><input id="pass" type="password">
+ <button class="btn" onclick="entrarConClave()">Entrar</button>
+ <p class="msg" style="margin-top:14px">Primera vez, o si no te acordás de la contraseña:</p>
+ <button class="btn sec" onclick="enviarLink()">Enviarme un link al mail</button>
  <p id="err" class="err"></p></div>`;
+}
+async function entrarConClave(){
+ const {error}=await sb.auth.signInWithPassword({email:$("mail").value.trim(),password:$("pass").value});
+ if(error)return $("err").textContent=error.message.toLowerCase().includes("invalid")?"Mail o contraseña incorrectos.":error.message;
+ location.reload();
 }
 async function enviarLink(){
  const m=$("mail").value.trim();
@@ -274,8 +281,18 @@ function vCfg(){
  <button class="btn" onclick="guardarCfg()">Guardar</button>
  <p id="err" class="err"></p>
  ${CONS?`<p class="msg">Link para compartir: <b>${location.href.split("?")[0]}?c=${esc(CONS.slug)}</b></p>`:""}
+ <h2 style="margin-top:18px">Contraseña para entrar</h2>
+ <p class="msg">Así no hace falta esperar el mail cada vez que quieras entrar.</p>
+ <label>Nueva contraseña (mínimo 6 caracteres)</label><input id="f_pass" type="password" autocomplete="new-password">
+ <button class="btn sec" onclick="guardarClave()">Guardar contraseña</button>
  </div>`;
  window._paleta=c.paleta||"formal";
+}
+async function guardarClave(){
+ const p=$("f_pass").value;
+ if(p.length<6)return $("err").textContent="La contraseña tiene que tener al menos 6 caracteres.";
+ const {error}=await sb.auth.updateUser({password:p});
+ $("err").textContent=error?error.message:"Contraseña guardada. La próxima vez entrá con mail y contraseña.";
 }
 function elegirPaleta(k){window._paleta=k;tema(k);document.querySelectorAll(".pal>div").forEach((d,i)=>d.classList.toggle("sel",Object.keys(PALETAS)[i]===k))}
 function cargarLogo(input){
