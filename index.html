@@ -150,7 +150,7 @@ function renderReserva(){
   h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p></div>`;
   h+=`<div class="card"><h2>1. Tus datos</h2>
    <div class="row"><div><label>Nombre</label><input value="${esc(PR.nombre)}" oninput="PR.nombre=this.value"></div><div><label>Apellido</label><input value="${esc(PR.apellido)}" oninput="PR.apellido=this.value"></div></div>
-   <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
+   <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234. Sin +54 ni 9.</span></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
    <label>Tipo de turno</label><select onchange="PR.tipo=this.value">${C.tipos.map(t=>`<option ${t===PR.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select>
    <label><input type="checkbox" ${PR.consent?"checked":""} onchange="PR.consent=this.checked" style="width:auto"> Acepto que ${esc(C.nombre)} guarde mis datos para gestionar mi turno.</label>
    </div>`;
@@ -251,9 +251,9 @@ function vCfg(){
  <p class="msg">${CONS?"":"Se completa una sola vez."}</p>
  <label>Nombre del negocio</label><input id="f_nombre" value="${esc(c.nombre||"")}">
  <label>Persona a cargo</label><input id="f_prof" value="${esc(c.profesional||"")}">
- <div class="row"><div><label>Mail de contacto</label><input id="f_mail" value="${esc(c.mail||"")}"></div><div><label>Celular</label><input id="f_cel" value="${esc(c.celular||"")}"></div></div>
+ <div class="row"><div><label>Mail de contacto</label><input id="f_mail" value="${esc(c.mail||"")}"></div><div><label>Celular</label><input id="f_cel" value="${esc(c.celular||"")}"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234. Sin +54 ni 9.</span></div></div>
  <label>Dirección del link de reserva (sin espacios: letras, números y guiones)</label><input id="f_slug" value="${esc(c.slug||"")}" ${CONS?"disabled":""}>
- <label>Logo (máximo 300 KB)</label><input type="file" accept="image/*" onchange="cargarLogo(this)">
+ <label>Logo (máximo 300 KB)</label><div id="logoBox" class="row" style="align-items:center">${logoBoxHTML()}</div>
  <label>Paleta de colores</label>
  <div class="pal">${Object.entries(PALETAS).map(([k,p])=>`<div class="${(c.paleta||"formal")===k?"sel":""}" onclick="elegirPaleta('${k}')"><div class="sw">${p.c.map(x=>`<span style="background:${x}"></span>`).join("")}</div>${p.nombre}</div>`).join("")}</div>
  <h2 style="margin-top:18px">Turnos</h2>
@@ -277,12 +277,19 @@ function vCfg(){
  </div>`;
  window._paleta=c.paleta||"formal";
 }
-function elegirPaleta(k){window._paleta=k;tema(k);vCfg()}
+function elegirPaleta(k){window._paleta=k;tema(k);document.querySelectorAll(".pal>div").forEach((d,i)=>d.classList.toggle("sel",Object.keys(PALETAS)[i]===k))}
 function cargarLogo(input){
  const f=input.files[0];if(!f)return;
  if(f.size>300*1024){$("err").textContent="El logo es muy grande (máximo 300 KB).";return}
- const r=new FileReader();r.onload=()=>{LOGO=r.result;$("err").textContent="Logo cargado. Tocá Guardar."};r.readAsDataURL(f);
+ const r=new FileReader();r.onload=()=>{LOGO=r.result;pintarLogo();$("err").textContent="Logo cargado. Tocá Guardar.";};r.readAsDataURL(f);
 }
+function logoBoxHTML(){
+ const c=CONS||{};
+ const act=LOGO===null?"":(LOGO||c.logo||"");
+ return `<input type="file" accept="image/*" onchange="cargarLogo(this)">${act?`<img src="${act}" alt="" style="height:44px;border-radius:6px"><button class="btn sec" style="margin:0;padding:4px 10px" onclick="quitarLogo()" title="Quitar logo">✕</button>`:""}`;
+}
+function pintarLogo(){const b=$("logoBox");if(b)b.innerHTML=logoBoxHTML()}
+function quitarLogo(){LOGO=null;pintarLogo();$("err").textContent="Logo quitado. Tocá Guardar.";}
 async function guardarCfg(){
  const e=$("err");
  const nombre=$("f_nombre").value.trim();
@@ -292,7 +299,7 @@ async function guardarCfg(){
  const datos={nombre,profesional:$("f_prof").value.trim(),mail:$("f_mail").value.trim(),celular:$("f_cel").value.trim(),
   paleta:window._paleta||"formal",duracion:+$("f_dur").value,pausa:+$("f_pausa").value,anticipo_horas:+$("f_ant").value,
   meses_adelante:+$("f_meses").value,plazo_horas:+$("f_plazo").value,hora_limite:$("f_limite").value};
- if(LOGO)datos.logo=LOGO;
+ if(LOGO!==undefined)datos.logo=LOGO;
  let res;
  if(CONS){res=await sb.from("consultorios").update(datos).eq("id",CONS.id)}
  else{datos.slug=slug;datos.owner_id=SESION.user.id;datos.dias={};datos.excepciones={};res=await sb.from("consultorios").insert(datos)}
