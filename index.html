@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f5d50">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Turnos</title>
@@ -63,7 +66,7 @@ input,select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid
 .tcard{border:1px solid #eee;border-radius:10px;padding:12px;margin-top:10px}
 .tcard .btn{font-size:14px;padding:9px 12px;margin-top:8px;margin-right:6px}
 .portada{position:fixed;inset:0;z-index:40;overflow-y:auto;color:#fff;background-color:var(--pri);background-size:cover;background-position:center;padding:20px 18px 28px;display:flex;flex-direction:column;gap:0}
-.pv-top + div{margin-top:4vh}
+.portada>div:first-child{margin-top:14vh}
 .pv-top{display:flex;justify-content:center;align-items:center;font-weight:600;font-size:18px}
 .pv-top img{height:88px;width:auto;max-width:90%;object-fit:contain}
 .pv-tit{font-size:38px;font-weight:600;margin:0 0 12px;line-height:1.15;color:#fff}
@@ -258,7 +261,7 @@ function vistaBienvenida(){
  const botones=[["turnos","calendar","Reservar turno","Elegí día y horario"],["descargas","download","Descargar documentos","Guías y materiales"],["novedades","mail","Recibir novedades","Te avisamos de lo nuevo"]].filter(b=>m[b[0]]);
  $("hdr").style.display="none";
  $("main").innerHTML=`<div class="portada" style="${C.fondo?`background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('${C.fondo}')`:""}">
-  <div class="pv-top">${C.logo?`<img src="${C.logo}" alt="">`:`<span>${esc(C.nombre)}</span>`}</div>
+  
   <div>
    <h1 class="pv-tit">${esc(C.titulo_bienvenida||"Bienvenido")}</h1>
    ${C.quienes_somos?`<p class="pv-txt">${esc(C.quienes_somos)}</p>`:""}
@@ -425,7 +428,7 @@ function vCfg(){
  <button class="btn sec" onclick="guardarClave()">Guardar contraseña</button>
  <p id="errc" class="err"></p></div>`:""}`;
  window._paleta=c.paleta||"formal";
- if(CONS)DEST().insertAdjacentHTML("beforeend",motivosHTML());
+ if(CONS){DEST().insertAdjacentHTML("beforeend",motivosHTML());DEST().insertAdjacentHTML("beforeend",instalarHTML());}
 }
 function elegirPaleta(k){window._paleta=k;tema(k);document.querySelectorAll(".pal>div").forEach((d,i)=>d.classList.toggle("sel",Object.keys(PALETAS)[i]===k))}
 function cargarLogo(input){
@@ -679,6 +682,23 @@ async function buscarMisTurnos(){
 }
 function irTurno(tok){location.search=`?c=${SLUG}&t=${tok}`}
 
+/* ---------- Instalar la app ---------- */
+let DEFER=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DEFER=e;});
+function instalarHTML(){
+ return `<div class="card" id="instalar"><h2>Instalar la app</h2>
+ <p class="msg">Así la tenés en la pantalla de inicio del celular, con su ícono, y se abre directo al panel.</p>
+ ${DEFER?`<button class="btn" onclick="instalarApp()">Instalar en este celular</button>`:`<p class="msg"><b>Android (Chrome):</b> menú ⋮ &gt; Instalar aplicación o Agregar a la pantalla de inicio.<br><b>iPhone (Safari):</b> botón Compartir &gt; Agregar a pantalla de inicio.</p>`}
+ <p id="erri" class="err"></p></div>`;
+}
+async function instalarApp(){
+ if(!DEFER)return;
+ DEFER.prompt();
+ await DEFER.userChoice;
+ DEFER=null;
+ const el=$("instalar");if(el)el.outerHTML=instalarHTML();
+}
+
 /* ---------- Motivos de consulta (configuración) ---------- */
 let TIPOS=null, AGENDAR=false;
 const PRESET_TIPOS={
@@ -775,6 +795,7 @@ async function vContactos(){
  </div>`).join("")||`<p class="msg">Todavía no hay contactos.</p>`}</div>`;
 }
 
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 (async()=>{
  if(SLUG)return vistaPublica();
  const {data:{session}}=await sb.auth.getSession();
