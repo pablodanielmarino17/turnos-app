@@ -62,12 +62,13 @@ input,select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid
 .seg button.on{background:var(--pri);color:#fff}
 .tcard{border:1px solid #eee;border-radius:10px;padding:12px;margin-top:10px}
 .tcard .btn{font-size:14px;padding:9px 12px;margin-top:8px;margin-right:6px}
-.portada{position:relative;border-radius:16px;overflow:hidden;color:#fff;background-color:var(--pri);background-size:cover;background-position:center;padding:18px 16px;min-height:560px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.portada{position:fixed;inset:0;z-index:40;overflow-y:auto;color:#fff;background-color:var(--pri);background-size:cover;background-position:center;padding:20px 18px 28px;display:flex;flex-direction:column;gap:0}
+.pv-top + div{margin-top:18vh}
 .pv-top{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
 .pv-top img{height:44px;width:44px;object-fit:cover;border-radius:8px;background:#fff}
 .pv-tit{font-size:30px;font-weight:600;margin:0 0 10px;line-height:1.15;color:#fff}
 .pv-txt{font-size:15px;line-height:1.5;margin:0;color:#fff}
-.pv-btns{display:flex;flex-direction:column;gap:10px}
+.pv-btns{display:flex;flex-direction:column;gap:10px;margin-top:auto;padding-top:24px}
 .pv-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;color:var(--pri);border:0;border-radius:12px;padding:14px;cursor:pointer;font-size:15px}
 .pv-ico{width:42px;height:42px;border-radius:50%;background:var(--acc);color:#1a1a1a;display:flex;align-items:center;justify-content:center;flex:none}
 .pv-t small{display:block;color:#6b6f7b;font-size:13px;margin-top:2px}
