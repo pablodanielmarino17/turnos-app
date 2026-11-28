@@ -60,6 +60,15 @@ input,select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid
 .seg button.on{background:var(--pri);color:#fff}
 .tcard{border:1px solid #eee;border-radius:10px;padding:12px;margin-top:10px}
 .tcard .btn{font-size:14px;padding:9px 12px;margin-top:8px;margin-right:6px}
+.portada{position:relative;border-radius:16px;overflow:hidden;color:#fff;background-color:var(--pri);background-size:cover;background-position:center;padding:18px 16px;min-height:560px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.pv-top{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.pv-top img{height:44px;width:44px;object-fit:cover;border-radius:8px;background:#fff}
+.pv-tit{font-size:30px;font-weight:600;margin:0 0 10px;line-height:1.15;color:#fff}
+.pv-txt{font-size:15px;line-height:1.5;margin:0;color:#fff}
+.pv-btns{display:flex;flex-direction:column;gap:10px}
+.pv-btn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;color:var(--pri);border:0;border-radius:12px;padding:14px;cursor:pointer;font-size:15px}
+.pv-ico{width:42px;height:42px;border-radius:50%;background:var(--acc);color:#1a1a1a;display:flex;align-items:center;justify-content:center;flex:none}
+.pv-t small{display:block;color:#6b6f7b;font-size:13px;margin-top:2px}
 .exrow{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eee;padding:8px 0}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px;background:#f4f4f4;padding:10px;border-radius:8px}
 </style>
@@ -101,7 +110,7 @@ function cabecera(c){$("hdr").innerHTML=`<img src="${c&&c.logo?c.logo:""}" style
    PÁGINA PÚBLICA: reserva y gestión de turnos (?c=slug)
    ========================================================= */
 let C=null, OCUP=new Set(), mes, REPROG=null;
-let PR={nombre:"",apellido:"",celular:"",mail:"",tipo:"",consent:false,dia:null,hora:null};
+let PR={nombre:"",apellido:"",celular:"",mail:"",tipo:"",consent:false,novedades:false,dia:null,hora:null};
 
 async function vistaPublica(){
  const {data,error}=await sb.rpc("public_config",{p_slug:SLUG});
@@ -109,7 +118,7 @@ async function vistaPublica(){
  C=data;tema(C.paleta);cabecera(C);$("nav").innerHTML="";
  PR.tipo=C.tipos[0];
  const hm=new Date();mes=new Date(hm.getFullYear(),hm.getMonth(),1);
- if(TOKEN) await mostrarTurno(); else {await cargarOcupados();renderReserva()}
+ if(TOKEN) return mostrarTurno(); if(mods().bienvenida) return vistaBienvenida(); return irModulo(primerModulo());
 }
 async function cargarOcupados(){
  const d1=iso(new Date(mes.getFullYear(),mes.getMonth(),1)),d2=iso(new Date(mes.getFullYear(),mes.getMonth()+1,0));
@@ -159,18 +168,20 @@ function textoPlazo(){
  return "Podés cambiar o cancelar tu turno hasta "+partes.join(" o ")+(partes.length>1?", lo que venza primero.":".");
 }
 function renderReserva(){
- let h="";
+ let h=volverHTML();
  if(REPROG){
   h+=`<div class="card"><h2>Elegí el nuevo día y horario</h2><p class="msg">${esc(C.nombre)}</p></div>`;
  }else{
   h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p>
   <p class="msg" style="margin-top:10px">Con este formulario elegís un día y horario. Es una preselección: la confirmación definitiva te la damos por WhatsApp.</p>
   <p class="msg">${textoPlazo()}</p></div>`;
-  h+=`<div class="card"><h2>Tus datos</h2>
+  h+=`<div class="card"><h2>Tus datos</h2><p class="msg">Nombre, apellido y celular son obligatorios para registrar tu turno.</p>
    <div class="row"><div><label>Nombre</label><input value="${esc(PR.nombre)}" oninput="PR.nombre=this.value"></div><div><label>Apellido</label><input value="${esc(PR.apellido)}" oninput="PR.apellido=this.value"></div></div>
    <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234. Sin +54 ni 9.</span></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
    <label>Tipo de turno</label><select onchange="PR.tipo=this.value">${C.tipos.map(t=>`<option ${t===PR.tipo?"selected":""}>${esc(t)}</option>`).join("")}</select>
    <label><input type="checkbox" ${PR.consent?"checked":""} onchange="PR.consent=this.checked" style="width:auto"> Acepto que ${esc(C.nombre)} guarde mis datos para gestionar mi turno.</label>
+   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" ${PR.novedades?"checked":""} onchange="PR.novedades=this.checked" style="width:auto;margin-top:3px"> Quiero recibir novedades (opcional).</label>
+   <p class="msg">${LEGAL()}</p>
    </div>`;
  }
  h+=`<div class="card"><h2>${REPROG?"Día y horario":"Elegí día y horario"}</h2>${calendario()}`;
@@ -195,6 +206,7 @@ async function confirmar(){
  if(!PR.dia||!PR.hora)return e.textContent="Elegí día y horario.";
  const {data,error}=await sb.rpc("reservar",{p_slug:SLUG,p_nombre:PR.nombre,p_apellido:PR.apellido,p_celular:PR.celular,p_mail:PR.mail||null,p_tipo:PR.tipo,p_fecha:PR.dia,p_hora:PR.hora});
  if(error)return e.textContent=error.message;
+ await registrar(PR.nombre,PR.apellido,PR.celular,PR.mail,"turno",PR.novedades);
  location.search=`?c=${SLUG}&t=${data}`;
 }
 
@@ -230,6 +242,79 @@ async function cancelarTurno(){
 /* =========================================================
    PANEL DEL DUEÑO (sin ?c=)
    ========================================================= */
+/* ---------- Portada y módulos (cliente) ---------- */
+let DESC_OK=false;
+const mods=()=>Object.assign({bienvenida:true,turnos:true,descargas:true,novedades:true},(C&&C.modulos)||{});
+function LEGAL(){return `Tus datos son para gestionar tu turno o consulta y, si lo marcás, para enviarte novedades de ${esc(C.nombre)}. Podés pedir que los borremos en cualquier momento escribiendo a ${esc(C.mail||C.celular||"nosotros")}. Se rigen por la Ley 25.326 de protección de datos personales.`}
+function volverHTML(){return mods().bienvenida?`<button class="ico dark" style="margin-bottom:12px" title="Volver" onclick="vistaBienvenida()">${ICO.back}</button>`:""}
+function primerModulo(){return ["turnos","descargas","novedades"].find(k=>mods()[k])||"turnos"}
+function vistaBienvenida(){
+ const m=mods();
+ const botones=[["turnos","calendar","Reservar turno","Elegí día y horario"],["descargas","download","Descargar documentos","Guías y materiales"],["novedades","mail","Recibir novedades","Te avisamos de lo nuevo"]].filter(b=>m[b[0]]);
+ $("hdr").style.display="none";
+ $("main").innerHTML=`<div class="portada" style="${C.fondo?`background-image:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url('${C.fondo}')`:""}">
+  <div class="pv-top">${C.logo?`<img src="${C.logo}" alt="">`:""}<span>${esc(C.nombre)}</span></div>
+  <div>
+   <h1 class="pv-tit">${esc(C.titulo_bienvenida||"Bienvenido")}</h1>
+   ${C.quienes_somos?`<p class="pv-txt">${esc(C.quienes_somos)}</p>`:""}
+  </div>
+  <div class="pv-btns">${botones.map(b=>`<button class="pv-btn" onclick="irModulo('${b[0]}')"><span class="pv-ico">${ICO[b[1]]}</span><span class="pv-t"><b>${b[2]}</b><small>${b[3]}</small></span></button>`).join("")}</div>
+ </div>`;
+}
+async function irModulo(k){
+ $("hdr").style.display="";
+ if(k==="turnos"){await cargarOcupados();renderReserva()}
+ else if(k==="descargas")vistaDescargas();
+ else if(k==="novedades")vistaNovedades();
+}
+async function registrar(n,a,c,m,origen,nov){
+ try{await sb.rpc("registrar_contacto",{p_slug:SLUG,p_nombre:n||"",p_apellido:a||"",p_celular:c||"",p_mail:m||"",p_origen:origen,p_novedades:!!nov})}catch(x){}
+}
+function vistaDescargas(){
+ if(!DESC_OK){
+  $("main").innerHTML=`${volverHTML()}<div class="card"><h2>Antes de descargar</h2>
+  <p class="msg">Dejanos tu nombre y tu WhatsApp o mail. No es obligatorio, pero nos ayuda a avisarte de novedades.</p>
+  <div class="row"><div><label>Nombre</label><input id="d_n"></div><div><label>Apellido</label><input id="d_a"></div></div>
+  <div class="row"><div><label>WhatsApp</label><input id="d_c" inputmode="tel"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234.</span></div><div><label>Mail (opcional)</label><input id="d_m" type="email"></div></div>
+  <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="d_nov" style="width:auto;margin-top:3px"> Quiero recibir novedades.</label>
+  <p class="msg">${LEGAL()}</p>
+  <button class="btn" style="width:100%" onclick="enviarDescargas()">Continuar</button>
+  <button class="btn sec" style="width:100%" onclick="saltearDescargas()">Saltear y ver documentos</button>
+  <p id="err" class="err"></p></div>`;
+  return;
+ }
+ const lista=(C.documentos||[]);
+ $("main").innerHTML=`${volverHTML()}<div class="card"><h2>Documentos</h2>
+ ${lista.length?lista.map(d=>`<a class="tcard" style="display:flex;align-items:center;gap:10px;color:var(--pri);text-decoration:none;font-size:15px" href="${esc(d.url)}" target="_blank" rel="noopener">${ICO.file}<span>${esc(d.titulo)}</span></a>`).join(""):`<p class="msg">Todavía no hay documentos.</p>`}
+ </div>`;
+}
+async function enviarDescargas(){
+ const e=$("err"),n=$("d_n").value.trim(),a=$("d_a").value.trim(),c=$("d_c").value.trim(),m=$("d_m").value.trim();
+ if((c||m)&&!n)return e.textContent="Poné tu nombre para guardar el contacto.";
+ if(c&&c.replace(/\D/g,"").length<8)return e.textContent="Revisá el WhatsApp.";
+ if(c||m)await registrar(n,a,c,m,"documento",$("d_nov").checked);
+ DESC_OK=true;vistaDescargas();
+}
+function saltearDescargas(){DESC_OK=true;vistaDescargas()}
+function vistaNovedades(){
+ $("main").innerHTML=`${volverHTML()}<div class="card"><h2>Recibir novedades</h2>
+ <p class="msg">Dejanos tus datos y te avisamos de novedades.</p>
+ <div class="row"><div><label>Nombre</label><input id="n_n"></div><div><label>Apellido</label><input id="n_a"></div></div>
+ <div class="row"><div><label>WhatsApp</label><input id="n_c" inputmode="tel"><span class="msg">Código de área sin 0 y sin 15. Hace falta WhatsApp o mail.</span></div><div><label>Mail</label><input id="n_m" type="email"></div></div>
+ <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="n_ok" style="width:auto;margin-top:3px"> Acepto recibir novedades de ${esc(C.nombre)}.</label>
+ <p class="msg">${LEGAL()}</p>
+ <button class="btn acc" style="width:100%" onclick="enviarNovedades()">Quiero recibir novedades</button>
+ <p id="err" class="err"></p></div>`;
+}
+async function enviarNovedades(){
+ const e=$("err"),n=$("n_n").value.trim(),a=$("n_a").value.trim(),c=$("n_c").value.trim(),m=$("n_m").value.trim();
+ if(!n)return e.textContent="Poné tu nombre.";
+ if(c.replace(/\D/g,"").length<8&&!m)return e.textContent="Poné un WhatsApp o un mail.";
+ if(!$("n_ok").checked)return e.textContent="Marcá la casilla para aceptar.";
+ await registrar(n,a,c,m,"novedades",true);
+ $("main").innerHTML=`${volverHTML()}<div class="card"><h2>Listo</h2><p class="msg">Gracias. Te vamos a avisar de las novedades.</p></div>`;
+}
+
 let CONS=null, SESION=null, VISTA="agenda", SUB="datos", LOGO=null, MES_A=null, DIA_SEL=null, TURNOS_MES=[], EXC=null, HOR=null;
 const DEST=()=>$("sub")||$("main");
 const ICO={
@@ -237,6 +322,11 @@ const ICO={
  sliders:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
  back:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
  left:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>',
+ calendar:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+ download:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+ mail:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>',
+ file:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+ users:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
  right:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>'
 };
 
@@ -271,7 +361,7 @@ async function enviarLink(){
 }
 function barra(){
  cabecera(CONS||null);
- const iconos=(CONS?`<button class="ico" title="Configuración" onclick="irVista('config')">${ICO.sliders}</button>`:"")+`<button class="ico" title="Salir" onclick="salir()">${ICO.power}</button>`;
+ const iconos=(CONS?`<button class="ico" title="Clientes" onclick="irVista('contactos')">${ICO.users}</button><button class="ico" title="Configuración" onclick="irVista('config')">${ICO.sliders}</button>`:"")+`<button class="ico" title="Salir" onclick="salir()">${ICO.power}</button>`;
  $("hdr").insertAdjacentHTML("beforeend",`<div style="margin-left:auto;display:flex;align-items:center">${iconos}</div>`);
 }
 function renderAdmin(){
@@ -279,18 +369,19 @@ function renderAdmin(){
  barra();
  if(!CONS){vCfg();return}
  if(VISTA==="config")return vConfig();
+ if(VISTA==="contactos")return vContactos();
  vAgenda();
 }
-function irVista(v){VISTA=v;HOR=null;EXC=null;renderAdmin()}
-function irSub(s){SUB=s;HOR=null;EXC=null;vConfig()}
+function irVista(v){VISTA=v;HOR=null;EXC=null;PORT=null;renderAdmin()}
+function irSub(s){SUB=s;HOR=null;EXC=null;PORT=null;vConfig()}
 async function salir(){await sb.auth.signOut();location.reload()}
 
 function vConfig(){
  $("main").innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
   <button class="ico dark" title="Volver" onclick="irVista('agenda')">${ICO.back}</button>
-  <div class="seg"><button class="${SUB==="datos"?"on":""}" onclick="irSub('datos')">Datos</button><button class="${SUB==="horarios"?"on":""}" onclick="irSub('horarios')">Horarios</button></div>
+  <div class="seg"><button class="${SUB==="datos"?"on":""}" onclick="irSub('datos')">Datos</button><button class="${SUB==="horarios"?"on":""}" onclick="irSub('horarios')">Horarios</button><button class="${SUB==="portada"?"on":""}" onclick="irSub('portada')">Portada</button></div>
  </div><div id="sub"></div>`;
- if(SUB==="horarios")vHorarios();else vCfg();
+ if(SUB==="horarios")vHorarios();else if(SUB==="portada")vPortada();else vCfg();
 }
 
 function vCfg(){
@@ -503,6 +594,80 @@ function mesA(delta){MES_A=new Date(MES_A.getFullYear(),MES_A.getMonth()+delta,1
 /* =========================================================
    ARRANQUE
    ========================================================= */
+/* ---------- Portada (configuración) ---------- */
+let PORT=null;
+function fondoBoxHTML(){
+ return `<input type="file" accept="image/*" onchange="cargarFondo(this)">${PORT.fondo?`<img src="${PORT.fondo}" alt="" style="height:44px;border-radius:6px"><button class="btn sec" style="margin:0;padding:4px 10px" onclick="quitarFondo()" title="Quitar imagen">✕</button>`:""}`;
+}
+function cargarFondo(input){
+ const f=input.files[0];if(!f)return;
+ if(f.size>500*1024){$("errp").textContent="La imagen es muy grande (máximo 500 KB).";return}
+ const r=new FileReader();r.onload=()=>{PORT.fondo=r.result;$("fondoBox").innerHTML=fondoBoxHTML();$("errp").textContent="Imagen cargada. Tocá Guardar portada.";};r.readAsDataURL(f);
+}
+function quitarFondo(){PORT.fondo=null;$("fondoBox").innerHTML=fondoBoxHTML()}
+function leerPort(){
+ PORT.titulo=$("p_tit").value.trim();PORT.quienes=$("p_qs").value.trim();
+ PORT.modulos={};document.querySelectorAll("[data-m]").forEach(c=>PORT.modulos[c.dataset.m]=c.checked);
+}
+function vPortada(){
+ if(!PORT)PORT={fondo:CONS.fondo||null,titulo:CONS.titulo_bienvenida||"Bienvenido",quienes:CONS.quienes_somos||"",modulos:Object.assign({bienvenida:true,turnos:true,descargas:true,novedades:true},CONS.modulos||{}),documentos:JSON.parse(JSON.stringify(CONS.documentos||[]))};
+ const M=PORT.modulos;
+ const chk=(k,t)=>`<label style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" data-m="${k}" ${M[k]?"checked":""} style="width:auto"> ${t}</label>`;
+ DEST().innerHTML=`<div class="card"><h2>Portada</h2>
+ <p class="msg">Lo primero que ve la gente al abrir el link.</p>
+ <label>Imagen de fondo (máximo 500 KB)</label>
+ <div id="fondoBox" class="row" style="align-items:center">${fondoBoxHTML()}</div>
+ <label>Título de bienvenida</label><input id="p_tit" value="${esc(PORT.titulo)}">
+ <label>Quiénes somos (texto corto)</label><input id="p_qs" value="${esc(PORT.quienes)}">
+ <h2 style="margin-top:16px">Qué se muestra</h2>
+ ${chk("bienvenida","Pantalla de bienvenida")}${chk("turnos","Reservar turno")}${chk("descargas","Descargar documentos")}${chk("novedades","Recibir novedades")}
+ <p class="msg">Si la bienvenida está apagada, el link abre directo en el primer módulo activado.</p>
+ </div>
+ <div class="card"><h2>Documentos</h2>
+ <p class="msg">Podés usar links de Google Drive. Aparecen en "Descargar documentos".</p>
+ ${PORT.documentos.map((d,i)=>`<div class="exrow"><div><b>${esc(d.titulo)}</b><br><span class="msg">${esc(d.url)}</span></div><button class="ico dark" title="Quitar" onclick="quitarDoc(${i})">✕</button></div>`).join("")||`<p class="msg">Todavía no cargaste documentos.</p>`}
+ <label>Título del documento</label><input id="doc_t">
+ <label>Link (Google Drive u otro)</label><input id="doc_u" type="url" placeholder="https://">
+ <button class="btn sec" onclick="agregarDoc()">Agregar documento</button>
+ <p id="errd" class="err"></p></div>
+ <div class="card"><button class="btn" onclick="guardarPortada()">Guardar portada</button>
+ <p id="errp" class="err"></p></div>`;
+}
+function agregarDoc(){
+ leerPort();
+ const t=$("doc_t").value.trim(),u=$("doc_u").value.trim();
+ if(!t)return $("errd").textContent="Poné un título para el documento.";
+ if(!/^https?:\/\//.test(u))return $("errd").textContent="El link tiene que empezar con https://";
+ PORT.documentos.push({titulo:t,url:u});
+ vPortada();
+}
+function quitarDoc(i){leerPort();PORT.documentos.splice(i,1);vPortada()}
+async function guardarPortada(){
+ leerPort();
+ const {error}=await sb.from("consultorios").update({fondo:PORT.fondo,titulo_bienvenida:PORT.titulo,quienes_somos:PORT.quienes,modulos:PORT.modulos,documentos:PORT.documentos}).eq("id",CONS.id);
+ if(error)return $("errp").textContent=error.message;
+ Object.assign(CONS,{fondo:PORT.fondo,titulo_bienvenida:PORT.titulo,quienes_somos:PORT.quienes,modulos:PORT.modulos,documentos:PORT.documentos});
+ $("errp").textContent="Portada guardada.";
+}
+
+/* ---------- Clientes (contactos) ---------- */
+let SOLO_NOV=false;
+const ORIG={turno:"Turno",documento:"Documento",novedades:"Novedades"};
+async function vContactos(){
+ $("main").innerHTML=`<div class="card"><p class="msg">Cargando...</p></div>`;
+ const {data,error}=await sb.from("contactos").select("*").eq("consultorio_id",CONS.id).order("creado",{ascending:false}).limit(300);
+ if(error)return $("main").innerHTML=`<div class="card">${esc(error.message)}</div>`;
+ const lista=(data||[]).filter(c=>!SOLO_NOV||c.novedades);
+ $("main").innerHTML=`<div class="card"><h2>Clientes</h2>
+ <p class="msg">Quienes dejaron sus datos al reservar, pedir un documento o pedir novedades.</p>
+ <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" ${SOLO_NOV?"checked":""} onchange="SOLO_NOV=this.checked;vContactos()" style="width:auto"> Solo quienes quieren novedades</label>
+ <p class="msg">${lista.length} ${lista.length===1?"contacto":"contactos"}</p>
+ ${lista.map(c=>`<div class="tcard"><b>${esc(c.nombre)} ${esc(c.apellido||"")}</b> <span class="tag">${esc(ORIG[c.origen]||c.origen)}</span> ${c.novedades?'<span class="tag">Novedades</span>':""}<br>
+ <span class="msg">${c.celular?esc(c.celular):""}${c.celular&&c.mail?" · ":""}${c.mail?esc(c.mail):""}</span>
+ ${c.celular?`<br><a class="btn sec" href="https://wa.me/${waNum(c.celular)}" target="_blank" rel="noopener">WhatsApp</a>`:""}
+ </div>`).join("")||`<p class="msg">Todavía no hay contactos.</p>`}</div>`;
+}
+
 (async()=>{
  if(SLUG)return vistaPublica();
  const {data:{session}}=await sb.auth.getSession();
