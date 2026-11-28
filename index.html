@@ -52,6 +52,15 @@ input,select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid
 .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eee}
 .msg{font-size:14px;color:var(--muted);margin:4px 0}
 .err{font-size:14px;color:var(--bad);margin:6px 0}
+.ico{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-left:6px;padding:0;flex:none}
+.ico.dark{background:#fff;color:var(--pri);border:1px solid #ddd}
+.hoy{font-size:15px;color:var(--muted);text-transform:capitalize;margin:4px 2px 12px}
+.seg{display:flex;background:#fff;border-radius:10px;padding:4px;gap:4px;flex:1;border:1px solid #ddd}
+.seg button{flex:1;border:0;background:none;padding:9px;border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--pri);color:#fff}
+.tcard{border:1px solid #eee;border-radius:10px;padding:12px;margin-top:10px}
+.tcard .btn{font-size:14px;padding:9px 12px;margin-top:8px;margin-right:6px}
+.exrow{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eee;padding:8px 0}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px;background:#f4f4f4;padding:10px;border-radius:8px}
 </style>
 </head>
@@ -211,7 +220,15 @@ async function cancelarTurno(){
 /* =========================================================
    PANEL DEL DUEÑO (sin ?c=)
    ========================================================= */
-let CONS=null, SESION=null, TAB="cfg", LOGO=null;
+let CONS=null, SESION=null, VISTA="agenda", SUB="datos", LOGO=null, MES_A=null, DIA_SEL=null, TURNOS_MES=[], EXC=null, HOR=null;
+const DEST=()=>$("sub")||$("main");
+const ICO={
+ power:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>',
+ sliders:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+ back:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+ left:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>',
+ right:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>'
+};
 
 async function vistaAdmin(){
  const {data:{session}}=await sb.auth.getSession();
@@ -219,7 +236,6 @@ async function vistaAdmin(){
  if(!session)return loginForm();
  const {data:cons}=await sb.from("consultorios").select("*").eq("owner_id",session.user.id).maybeSingle();
  CONS=cons;
- cabecera(cons||null);
  if(cons)tema(cons.paleta);
  renderAdmin();
 }
@@ -243,18 +259,33 @@ async function enviarLink(){
  const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.href.split("?")[0]}});
  $("err").textContent=error?error.message:"Listo. Revisá tu mail y tocá el link.";
 }
-function renderAdmin(){
- const tabs=CONS?[["cfg","1 Configuración"],["hor","2 Horarios"],["age","3 Agenda"]]:[["cfg","1 Configuración"]];
- $("nav").innerHTML=tabs.map(([k,l])=>`<button class="${TAB===k?"on":""}" onclick="irTab('${k}')">${l}</button>`).join("")+`<button onclick="salir()">Salir</button>`;
- if(!CONS)TAB="cfg";
- ({cfg:vCfg,hor:vHor,age:vAge})[TAB]();
+function barra(){
+ cabecera(CONS||null);
+ const iconos=(CONS?`<button class="ico" title="Configuración" onclick="irVista('config')">${ICO.sliders}</button>`:"")+`<button class="ico" title="Salir" onclick="salir()">${ICO.power}</button>`;
+ $("hdr").insertAdjacentHTML("beforeend",`<div style="margin-left:auto;display:flex;align-items:center">${iconos}</div>`);
 }
-function irTab(k){TAB=k;HOR=null;renderAdmin()}
+function renderAdmin(){
+ $("nav").innerHTML="";
+ barra();
+ if(!CONS){vCfg();return}
+ if(VISTA==="config")return vConfig();
+ vAgenda();
+}
+function irVista(v){VISTA=v;HOR=null;EXC=null;renderAdmin()}
+function irSub(s){SUB=s;HOR=null;EXC=null;vConfig()}
 async function salir(){await sb.auth.signOut();location.reload()}
+
+function vConfig(){
+ $("main").innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+  <button class="ico dark" title="Volver" onclick="irVista('agenda')">${ICO.back}</button>
+  <div class="seg"><button class="${SUB==="datos"?"on":""}" onclick="irSub('datos')">Datos</button><button class="${SUB==="horarios"?"on":""}" onclick="irSub('horarios')">Horarios</button></div>
+ </div><div id="sub"></div>`;
+ if(SUB==="horarios")vHorarios();else vCfg();
+}
 
 function vCfg(){
  const c=CONS||{};
- $("main").innerHTML=`<div class="card"><h2>${CONS?"Configuración":"Primera configuración"}</h2>
+ DEST().innerHTML=`<div class="card"><h2>${CONS?"Datos del consultorio":"Primera configuración"}</h2>
  <p class="msg">${CONS?"":"Se completa una sola vez."}</p>
  <label>Nombre del negocio</label><input id="f_nombre" value="${esc(c.nombre||"")}">
  <label>Persona a cargo</label><input id="f_prof" value="${esc(c.profesional||"")}">
@@ -281,18 +312,13 @@ function vCfg(){
  <button class="btn" onclick="guardarCfg()">Guardar</button>
  <p id="err" class="err"></p>
  ${CONS?`<p class="msg">Link para compartir: <b>${location.href.split("?")[0]}?c=${esc(CONS.slug)}</b></p>`:""}
- <h2 style="margin-top:18px">Contraseña para entrar</h2>
+ </div>
+ ${CONS?`<div class="card"><h2>Contraseña para entrar</h2>
  <p class="msg">Así no hace falta esperar el mail cada vez que quieras entrar.</p>
  <label>Nueva contraseña (mínimo 6 caracteres)</label><input id="f_pass" type="password" autocomplete="new-password">
  <button class="btn sec" onclick="guardarClave()">Guardar contraseña</button>
- </div>`;
+ <p id="errc" class="err"></p></div>`:""}`;
  window._paleta=c.paleta||"formal";
-}
-async function guardarClave(){
- const p=$("f_pass").value;
- if(p.length<6)return $("err").textContent="La contraseña tiene que tener al menos 6 caracteres.";
- const {error}=await sb.auth.updateUser({password:p});
- $("err").textContent=error?error.message:"Contraseña guardada. La próxima vez entrá con mail y contraseña.";
 }
 function elegirPaleta(k){window._paleta=k;tema(k);document.querySelectorAll(".pal>div").forEach((d,i)=>d.classList.toggle("sel",Object.keys(PALETAS)[i]===k))}
 function cargarLogo(input){
@@ -325,12 +351,19 @@ async function guardarCfg(){
  if(res.error)return e.textContent=res.error.message;
  location.reload();
 }
+async function guardarClave(){
+ const p=$("f_pass").value;
+ if(p.length<6)return $("errc").textContent="La contraseña tiene que tener al menos 6 caracteres.";
+ const {error}=await sb.auth.updateUser({password:p});
+ $("errc").textContent=error?error.message:"Contraseña guardada. La próxima vez entrá con mail y contraseña.";
+}
 
-/* ---------- Horarios ---------- */
-let HOR=null;
-function vHor(){
+/* ---------- Horarios: semanal y fechas especiales ---------- */
+function vHorarios(){
  if(!HOR)HOR=JSON.parse(JSON.stringify(CONS.dias||{}));
- let h=`<div class="card"><h2>Días y horarios</h2>
+ if(!EXC)EXC=JSON.parse(JSON.stringify(CONS.excepciones||{}));
+ const fechas=Object.keys(EXC).sort();
+ let h=`<div class="card"><h2>Horario semanal</h2>
  <p class="msg">Tildá los días en que atendés y poné desde y hasta.</p>
  <div class="semana" style="margin-top:8px">`;
  ORDEN.forEach(d=>{
@@ -344,45 +377,118 @@ function vHor(){
   <div><label>Copiar el horario de</label><select id="copyFrom">${ORDEN.map(d=>`<option value="${d}">${DIAS[d]}</option>`).join("")}</select></div>
   <div><button class="btn sec" style="margin-top:0;width:100%" onclick="copiar()">Copiar a los días tildados</button></div>
  </div>
- <button class="btn" onclick="guardarHor()">Guardar horarios</button>
+ <button class="btn" onclick="guardarHor()">Guardar horario semanal</button>
  <p id="err" class="err"></p></div>`;
- $("main").innerHTML=h;
+ h+=`<div class="card"><h2>Fechas especiales</h2>
+ <p class="msg">Para vacaciones, feriados o un día con otro horario. Tienen prioridad sobre el horario semanal.</p>
+ <div class="row"><div><label>Fecha</label><input id="ex_f" type="date"></div></div>
+ <div class="row"><div><label>Desde</label><input id="ex_d" type="time" value="09:00"></div><div><label>Hasta</label><input id="ex_h" type="time" value="13:00"></div></div>
+ <div class="row" style="margin-top:6px"><button class="btn" onclick="agregarEx()">Agregar horario</button><button class="btn sec" onclick="cerrarEx()">Día cerrado</button></div>
+ <p id="errx" class="err"></p>
+ <h2 style="margin-top:16px;font-size:16px">Cargadas</h2>
+ ${fechas.length?fechas.map(f=>`<div class="exrow"><div><b>${fD(f)}</b><br><span class="msg">${EXC[f].length?EXC[f].map(b=>b[0].slice(0,5)+" a "+b[1].slice(0,5)).join(" · "):"Cerrado"}</span></div><button class="ico dark" title="Quitar" onclick="quitarEx('${f}')">✕</button></div>`).join(""):`<p class="msg">No hay fechas especiales.</p>`}
+ <button class="btn" onclick="guardarEx()">Guardar fechas especiales</button>
+ <p id="errg" class="err"></p></div>`;
+ DEST().innerHTML=h;
 }
-function tildar(d,on){if(on)HOR[d]=HOR[d]||[["09:00","18:00"]];else delete HOR[d];vHor()}
+function tildar(d,on){if(on)HOR[d]=HOR[d]||[["09:00","18:00"]];else delete HOR[d];vHorarios()}
 function copiar(){
  const src=+$("copyFrom").value;const b=HOR[src];if(!b)return;
  ORDEN.forEach(d=>{if(d!==src&&HOR[d])HOR[d]=JSON.parse(JSON.stringify(b))});
- vHor();
+ vHorarios();
 }
 async function guardarHor(){
  const {error}=await sb.from("consultorios").update({dias:HOR}).eq("id",CONS.id);
- $("err").textContent=error?error.message:"Horarios guardados.";
+ $("err").textContent=error?error.message:"Horario semanal guardado.";
  if(!error)CONS.dias=HOR;
 }
-
-/* ---------- Agenda ---------- */
-async function vAge(){
- $("main").innerHTML=`<div class="card"><h2>Próximos turnos</h2><p class="msg">Cargando...</p></div>`;
- const {data,error}=await sb.from("turnos").select("*").eq("consultorio_id",CONS.id).eq("estado","activo")
-   .gte("fecha",iso(hoy())).order("fecha").order("hora");
- if(error)return $("main").innerHTML=`<div class="card">${esc(error.message)}</div>`;
- let h=`<div class="card"><h2>Próximos turnos</h2>`;
- if(!data.length)h+=`<p class="msg">No hay turnos reservados.</p>`;
- data.forEach(t=>{
-  const hora=t.hora.slice(0,5);
-  const msg=`Hola ${t.nombre}, te escribo de ${CONS.nombre} por tu turno del ${fD(t.fecha)} a las ${hora}. ¿Todo bien para ese horario?`;
-  const ini=t.fecha.replace(/-/g,"")+"T"+hora.replace(":","")+"00";
-  const fin=t.fecha.replace(/-/g,"")+"T"+fromMin(toMin(hora)+t.duracion).replace(":","")+"00";
-  const gcal=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(t.tipo+" - "+t.nombre+" "+t.apellido)}&dates=${ini}/${fin}&ctz=America/Argentina/Buenos_Aires&details=${encodeURIComponent("Celular: "+t.celular+(t.mail?"\nMail: "+t.mail:""))}`;
-  h+=`<div class="card" style="box-shadow:none;border:1px solid #eee">
-  <div class="row" style="align-items:center"><b>${fD(t.fecha)} · ${hora}</b><span class="tag">${esc(t.tipo)}</span></div>
-  <p style="margin:6px 0"><b>${esc(t.nombre)} ${esc(t.apellido)}</b><br><span class="msg">${esc(t.celular)}${t.mail?" · "+esc(t.mail):""}</span></p>
-  <a class="btn acc" href="https://wa.me/${waNum(t.celular)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
-  <a class="btn sec" href="${gcal}" target="_blank" rel="noopener">Agregar a Google Calendar</a>
-  </div>`;
- });
- $("main").innerHTML=h+`</div>`;
+function agregarEx(){
+ const f=$("ex_f").value,d=$("ex_d").value,h=$("ex_h").value;
+ if(!f)return $("errx").textContent="Elegí una fecha.";
+ if(!d||!h||toMin(h)<=toMin(d))return $("errx").textContent="El horario 'hasta' tiene que ser posterior al 'desde'.";
+ EXC[f]=(EXC[f]||[]).concat([[d,h]]);
+ vHorarios();
 }
+function cerrarEx(){
+ const f=$("ex_f").value;
+ if(!f)return $("errx").textContent="Elegí una fecha.";
+ EXC[f]=[];
+ vHorarios();
+}
+function quitarEx(f){delete EXC[f];vHorarios()}
+async function guardarEx(){
+ const {error}=await sb.from("consultorios").update({excepciones:EXC}).eq("id",CONS.id);
+ $("errg").textContent=error?error.message:"Fechas especiales guardadas.";
+ if(!error)CONS.excepciones=EXC;
+}
+
+/* ---------- Agenda (pantalla principal) ---------- */
+async function vAgenda(){
+ const hm=hoy();
+ if(!MES_A)MES_A=new Date(hm.getFullYear(),hm.getMonth(),1);
+ if(!DIA_SEL)DIA_SEL=iso(hm);
+ $("main").innerHTML=`<div class="card"><p class="msg">Cargando...</p></div>`;
+ const d1=iso(MES_A), d2=iso(new Date(MES_A.getFullYear(),MES_A.getMonth()+1,0));
+ const [mes,prox]=await Promise.all([
+  sb.from("turnos").select("*").eq("consultorio_id",CONS.id).eq("estado","activo").gte("fecha",d1).lte("fecha",d2).order("hora"),
+  sb.from("turnos").select("*").eq("consultorio_id",CONS.id).eq("estado","activo").gte("fecha",iso(hm)).order("fecha").order("hora").limit(10)
+ ]);
+ if(mes.error||prox.error)return $("main").innerHTML=`<div class="card">${esc((mes.error||prox.error).message)}</div>`;
+ TURNOS_MES=mes.data||[];
+ const titulo=hm.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+ $("main").innerHTML=`<p class="hoy">Hoy, ${titulo}</p>
+ <div class="card"><h2>Próximos turnos</h2>${(prox.data||[]).length?(prox.data).map(turnoHTML).join(""):`<p class="msg">No hay turnos reservados.</p>`}</div>
+ <div class="card">${calHTML()}</div>
+ <div class="card">${diaHTML(DIA_SEL)}</div>`;
+}
+function turnoHTML(t){
+ const hora=t.hora.slice(0,5);
+ const msg=`Hola ${t.nombre}, te escribo de ${CONS.nombre} por tu turno del ${fD(t.fecha)} a las ${hora}. ¿Todo bien para ese horario?`;
+ const ini=t.fecha.replace(/-/g,"")+"T"+hora.replace(":","")+"00";
+ const fin=t.fecha.replace(/-/g,"")+"T"+fromMin(toMin(hora)+t.duracion).replace(":","")+"00";
+ const gcal=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(t.tipo+" - "+t.nombre+" "+t.apellido)}&dates=${ini}/${fin}&ctz=America/Argentina/Buenos_Aires&details=${encodeURIComponent("Celular: "+t.celular+(t.mail?"\nMail: "+t.mail:""))}`;
+ return `<div class="tcard">
+ <div style="display:flex;justify-content:space-between;align-items:center"><b>${fD(t.fecha)} · ${hora}</b><span class="tag">${esc(t.tipo)}</span></div>
+ <p style="margin:6px 0"><b>${esc(t.nombre)} ${esc(t.apellido)}</b><br><span class="msg">${esc(t.celular)}${t.mail?" · "+esc(t.mail):""}</span></p>
+ <a class="btn acc" href="https://wa.me/${waNum(t.celular)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>
+ <a class="btn sec" href="${gcal}" target="_blank" rel="noopener">Google Calendar</a>
+ </div>`;
+}
+function slotsDia(f){
+ const dur=+CONS.duracion,step=dur+(+CONS.pausa||0),out=[];
+ const bloques=(CONS.excepciones&&CONS.excepciones[f]!==undefined)?CONS.excepciones[f]:((CONS.dias||{})[new Date(f+"T12:00").getDay()]||[]);
+ const ocup=new Set(TURNOS_MES.filter(t=>t.fecha===f).map(t=>t.hora.slice(0,5)));
+ for(const [a,b] of bloques){
+  for(let t=toMin(a);t+dur<=toMin(b);t+=step){const h=fromMin(t);if(!ocup.has(h))out.push(h)}
+ }
+ return out;
+}
+function calHTML(){
+ const m=MES_A,n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ const offset=(m.getDay()+6)%7;
+ let h=`<div class="nav-mes">
+  <button class="ico dark" onclick="mesA(-1)">${ICO.left}</button>
+  <b style="text-transform:capitalize;flex:1;text-align:center">${m.toLocaleString("es-AR",{month:"long",year:"numeric"})}</b>
+  <button class="ico dark" onclick="mesA(1)">${ICO.right}</button></div>
+ <div class="cal">${LETRAS.map(x=>`<div class="wd">${x}</div>`).join("")}`;
+ for(let i=0;i<offset;i++)h+=`<div></div>`;
+ for(let d=1;d<=n;d++){
+  const f=iso(new Date(m.getFullYear(),m.getMonth(),d));
+  const occ=TURNOS_MES.filter(t=>t.fecha===f).length;
+  const lib=slotsDia(f).length;
+  h+=`<button class="dy ${DIA_SEL===f?"sel":""}" onclick="verDia('${f}')">${d}<small>${occ?occ+" tur.":""}</small><small>${lib?lib+" lib.":""}</small></button>`;
+ }
+ return h+`</div><p class="msg" style="margin-top:8px">Turnos reservados y horarios libres por día.</p>`;
+}
+function diaHTML(f){
+ const lista=TURNOS_MES.filter(t=>t.fecha===f);
+ const libres=slotsDia(f);
+ return `<h2>${fD(f)}</h2>
+ ${lista.length?lista.map(turnoHTML).join(""):`<p class="msg">Sin turnos reservados.</p>`}
+ <p class="msg" style="margin-top:10px"><b>Libres:</b> ${libres.length?libres.join(" · "):"ninguno"}</p>`;
+}
+function verDia(f){DIA_SEL=f;vAgenda()}
+function mesA(delta){MES_A=new Date(MES_A.getFullYear(),MES_A.getMonth()+delta,1);DIA_SEL=iso(MES_A);vAgenda()}
 
 /* =========================================================
    ARRANQUE
