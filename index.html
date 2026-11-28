@@ -213,6 +213,7 @@ async function confirmar(){
  location.search=`?c=${SLUG}&t=${data}`;
 }
 
+function volverInicio(){location.search=`?c=${SLUG}`}
 async function mostrarTurno(){
  const {data:t,error}=await sb.rpc("turno_por_token",{p_token:TOKEN});
  let h="";
@@ -227,8 +228,8 @@ async function mostrarTurno(){
   ${t.puede?`<button class="btn sec" onclick="empezarReprog()">Reprogramar</button> <button class="btn sec" onclick="cancelarTurno()">Cancelar turno</button>`:""}
   <p id="err" class="err"></p></div>`;
  }
+ h+=`<button class="btn sec" style="width:100%" onclick="volverInicio()">Volver al inicio</button>`;
  $("main").innerHTML=h;
- if(!error&&t&&t.estado==="activo"&&REPROG){/* sigue abajo */}
 }
 async function empezarReprog(){
  REPROG=TOKEN;PR.dia=null;PR.hora=null;
