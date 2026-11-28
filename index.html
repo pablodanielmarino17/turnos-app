@@ -177,7 +177,8 @@ function renderReserva(){
  }else{
   h+=`<div class="card"><h2>Reservá tu turno</h2><p class="msg">${esc(C.nombre)} · ${esc(C.profesional)}</p>
   <p class="msg" style="margin-top:10px">Con este formulario elegís un día y horario. Es una preselección: la confirmación definitiva te la damos por WhatsApp.</p>
-  <p class="msg">${textoPlazo()}</p></div>`;
+  <p class="msg">${textoPlazo()}</p>
+  <button class="btn sec" style="width:100%" onclick="vistaBuscar()">Ya tengo turno: verlo o cambiarlo</button></div>`;
   h+=`<div class="card"><h2>Tus datos</h2><p class="msg">Nombre, apellido y celular son obligatorios para registrar tu turno.</p>
    <div class="row"><div><label>Nombre</label><input value="${esc(PR.nombre)}" oninput="PR.nombre=this.value"></div><div><label>Apellido</label><input value="${esc(PR.apellido)}" oninput="PR.apellido=this.value"></div></div>
    <div class="row"><div><label>Celular (para WhatsApp)</label><input value="${esc(PR.celular)}" inputmode="tel" oninput="PR.celular=this.value"><span class="msg">Código de área sin 0 y sin 15, ej.: 11 5555 1234. Sin +54 ni 9.</span></div><div><label>Mail (opcional)</label><input value="${esc(PR.mail)}" oninput="PR.mail=this.value"></div></div>
@@ -656,6 +657,27 @@ async function guardarPortada(){
  Object.assign(CONS,{fondo:PORT.fondo,titulo_bienvenida:PORT.titulo,quienes_somos:PORT.quienes,modulos:PORT.modulos,documentos:PORT.documentos});
  $("errp").textContent="Portada guardada.";
 }
+
+/* ---------- Buscar mis turnos (cliente) ---------- */
+function vistaBuscar(){
+ $("main").innerHTML=`<div class="card"><h2>Ver mis turnos</h2>
+ <p class="msg">Poné los mismos datos con los que reservaste.</p>
+ <div class="row"><div><label>Nombre</label><input id="b_n"></div><div><label>Apellido</label><input id="b_a"></div></div>
+ <label>Celular</label><input id="b_c" inputmode="tel">
+ <div class="row"><button class="btn" onclick="buscarMisTurnos()">Buscar</button><button class="btn sec" onclick="irModulo('turnos')">Volver</button></div>
+ <p id="errb" class="err"></p><div id="resb"></div></div>`;
+}
+async function buscarMisTurnos(){
+ const e=$("errb"),n=$("b_n").value.trim(),a=$("b_a").value.trim(),c=$("b_c").value.trim();
+ e.textContent="";
+ if(!n||!a)return e.textContent="Poné nombre y apellido.";
+ if(c.replace(/\D/g,"").length<8)return e.textContent="Poné el celular que usaste al reservar.";
+ const {data,error}=await sb.rpc("mis_turnos",{p_slug:SLUG,p_nombre:n,p_apellido:a,p_celular:c});
+ if(error)return e.textContent=error.message;
+ const lista=data||[];
+ $("resb").innerHTML=lista.length?lista.map(t=>`<div class="tcard"><b>${fD(t.fecha)} a las ${t.hora.slice(0,5)}</b> · ${esc(t.tipo)}<br><span class="msg">${t.puede?"Podés cambiarlo o cancelarlo":"Ya no se puede cambiar online"}</span><br><button class="btn" onclick="irTurno('${t.token}')">Ver, cambiar o cancelar</button></div>`).join(""):`<p class="msg">No encontramos turnos activos con esos datos.</p>`;
+}
+function irTurno(tok){location.search=`?c=${SLUG}&t=${tok}`}
 
 /* ---------- Motivos de consulta (configuración) ---------- */
 let TIPOS=null, AGENDAR=false;
