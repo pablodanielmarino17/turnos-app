@@ -22,6 +22,6 @@ jobs:
           KEY=$(grep 'SUPABASE_ANON_KEY' config.js | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 60 -X POST "$URL/rest/v1/rpc/public_config" \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            -H "Content-Type: application/json" -d '{"p_slug":"mantener-activo"}')
+            -H "Content-Type: application/json" -d '{"p_slug":"mantener-activo"}') || CODE="sin respuesta (¿proyecto pausado?)"
           echo "Respuesta de Supabase: $CODE"
           test "$CODE" = "200"
