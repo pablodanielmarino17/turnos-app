@@ -1,0 +1,27 @@
+# Consulta liviana a la base de Supabase cada 3 días para que el plan gratis no pause el proyecto Turnos.
+# Usa la dirección y la clave pública que ya están en config.js. Solo lee: pide la configuración
+# de un consultorio que no existe, así que no cambia ni muestra ningún dato.
+name: Mantener activo Supabase
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *" # 9 de la mañana en Buenos Aires, cada 3 días
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar la base
+        run: |
+          URL=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' config.js | head -1)
+          KEY=$(grep 'SUPABASE_ANON_KEY' config.js | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 60 -X POST "$URL/rest/v1/rpc/public_config" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{"p_slug":"mantener-activo"}')
+          echo "Respuesta de Supabase: $CODE"
+          test "$CODE" = "200"
